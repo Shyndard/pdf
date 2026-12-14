@@ -1,7 +1,7 @@
 """Regression tests for text formatting. Run: python -m unittest test_formatting"""
 import unittest
 import pymupdf as pdf
-import app
+import engine as app
 
 class FormattingTests(unittest.TestCase):
     def setUp(self):
