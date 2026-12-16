@@ -18,7 +18,7 @@ jobs:
     outputs:
       image: ${{ steps.release.outputs.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Select Docker tag
@@ -29,20 +29,19 @@ jobs:
             tag="${GITHUB_REF_NAME#v}"
           fi
           echo "image=$IMAGE:$tag" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        if: github.ref_type == 'tag'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: shyndard
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build Linux AMD64 image and run Dockerfile tests
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
           pull: true
           tags: ${{ steps.release.outputs.image }}
-          push: ${{ github.ref_type == 'tag' }}
+          push: true
 
   deploy:
     needs: build
@@ -51,19 +50,10 @@ jobs:
     environment: production
     concurrency: caprover-pdf-production
     steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Deploy published image to CapRover
-        env:
-          URL: ${{ vars.CAPROVER_URL }}
-          APP: ${{ vars.CAPROVER_APP }}
-          TOKEN: ${{ secrets.CAPROVER_APP_TOKEN }}
-          RELEASE_IMAGE: ${{ needs.build.outputs.image }}
-        run: |
-          [[ "$URL" == https://* && -n "$APP" && -n "$TOKEN" ]] || {
-            echo "::error::Check CAPROVER_URL (HTTPS), CAPROVER_APP and CAPROVER_APP_TOKEN"
-            exit 1
-          }
-          npx --yes caprover@2.3.1 deploy \
-            --caproverUrl "$URL" --appName "$APP" --appToken "$TOKEN" -i "$RELEASE_IMAGE"
+        uses: caprover/deploy-from-github@058a3e0d8fb21bfc0ce207b79b1fc757d765a009 # v2.0.0
+        with:
+          server: ${{ vars.CAPROVER_URL }}
+          app: ${{ vars.CAPROVER_APP }}
+          token: ${{ secrets.CAPROVER_APP_TOKEN }}
+          image: ${{ needs.build.outputs.image }}

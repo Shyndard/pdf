@@ -83,7 +83,7 @@ Validation dans l'environnement de création : 11 tests Python réussis sur PyMu
 
 ## Publication Docker Hub et déploiement CapRover
 
-Le workflow GitHub Actions `.github/workflows/caprover.yml` construit l’image Linux AMD64 avec les tests du Dockerfile pour les demandes de fusion vers `main`, les envois sur `main` et les tags de version. Seuls les tags au format `v1.0.3` publient sur Docker Hub et déclenchent le déploiement.
+Chaque envoi sur `main` ou création d’un tag de version déclenche le déploiement en production. Le workflow `.github/workflows/caprover.yml` construit et teste l’image Linux AMD64, la publie sur Docker Hub puis la déploie sur CapRover. Sur `main`, le tag Docker est `ci-<SHA du commit>`. Le tag Git `v1.0.3` donne le tag Docker `1.0.3`.
 
 1. Dans [CapRover](https://caprover.com/docs/get-started.html), créer une application avec une seule instance, définir le port HTTP du conteneur à `8080`, activer HTTPS et définir `PUBLIC_ORIGIN=https://pdf.example.org` avec le domaine public réel, sans barre finale. Si le dépôt Docker Hub est privé, configurer aussi ses identifiants de lecture dans CapRover.
 2. Dans GitHub → Settings → Secrets and variables → Actions, ajouter le secret de dépôt `DOCKERHUB_TOKEN` avec un jeton Docker Hub de `shyndard` autorisé à publier dans `shyndard/pdf-editor`.
