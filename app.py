@@ -140,10 +140,10 @@ def application(env,start):
             expire()
             return respond(start,'200 OK',{'status':'ok'})
         if env.get('HTTP_HOST')!=HOST: fail('403 Forbidden','Hôte non autorisé.')
-        if env.get('HTTP_ORIGIN') not in (None,'',ORIGIN) or env.get('HTTP_SEC_FETCH_SITE')=='cross-site':
-            fail('403 Forbidden','Origine non autorisée.')
         if path in STATIC and method=='GET':
             return respond(start,'200 OK',STATIC[path],{'/':'text/html; charset=utf-8','/style.css':'text/css; charset=utf-8','/app.js':'text/javascript; charset=utf-8'}[path])
+        if env.get('HTTP_ORIGIN') not in (None,'',ORIGIN) or env.get('HTTP_SEC_FETCH_SITE')=='cross-site':
+            fail('403 Forbidden','Origine non autorisée.')
         routes={'/api/open':'POST','/api/close':'POST','/api/edit':'POST','/api/undo':'POST','/api/redo':'POST','/api/info':'GET','/api/download':'GET','/api/page':'GET','/api/spans':'GET'}
         if path not in routes: fail('404 Not Found','Route inconnue.')
         if method!=routes[path]: fail('405 Method Not Allowed','Méthode non autorisée.')

@@ -39,6 +39,15 @@ class API(unittest.TestCase):
             self.assertEqual(self.request('/api/'+route,'POST',a)[0],200)
         self.assertEqual(self.edit(a,{'page':0,'rev':3,'span':0,'action':'delete_text'})[0],200)
         with pdf.open(stream=self.request('/api/download',token=a)[2],filetype='pdf') as d:self.assertEqual(d[0].get_text().strip(),'')
+    def test_external_link(self):
+        headers={'HTTP_SEC_FETCH_SITE':'cross-site','HTTP_SEC_FETCH_MODE':'navigate','HTTP_SEC_FETCH_DEST':'document','HTTP_X_PDF_TOKEN':''}
+        for origin in (None,'null','https://example.org'):
+            status,h,body=self.request('/',origin=origin,extra=headers)
+            self.assertEqual(status,200)
+            self.assertIn('text/html',h['Content-Type'])
+            self.assertEqual(body,app.STATIC['/'])
+        self.assertEqual(self.request('/api/download',extra=headers)[0],403)
+
     def test_origin_headers_and_methods(self):
         self.assertEqual(self.request('/',host='attacker.invalid')[0],403)
         self.assertEqual(self.request('/api/open','POST',origin='https://evil.invalid')[0],403)
