@@ -7,9 +7,11 @@ import sys
 MIB = 1024 * 1024
 resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 resource.setrlimit(resource.RLIMIT_CPU, (15, 16))
-resource.setrlimit(resource.RLIMIT_AS, (768*MIB, 768*MIB))
+if sys.platform == 'linux':
+    resource.setrlimit(resource.RLIMIT_AS, (768*MIB, 768*MIB))
 resource.setrlimit(resource.RLIMIT_FSIZE, (64*MIB, 64*MIB))
 resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+from sandbox import restrict_worker
 import engine as e
 import pymupdf as pdf
 
@@ -56,6 +58,9 @@ def process(req, raw):
 
 
 def main():
+    # plain_text() utilise ce codec chargé à la demande depuis le disque.
+    'é'.encode('cp1252')
+    restrict_worker()
     try:
         req=json.loads(sys.stdin.buffer.readline(1_100_000))
         raw=sys.stdin.buffer.read(e.MAX_PDF+1)

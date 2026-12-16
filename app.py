@@ -1,5 +1,6 @@
 """Application WSGI. Un worker HTTP synchrone ; chaque opération PDF est un sous-processus."""
 import argparse
+from collections import deque
 import json
 import logging
 import os
@@ -21,6 +22,9 @@ MAX_MEMORY = 192*MIB
 MAX_HISTORY = 64*MIB
 TTL = 1800
 SESSIONS = {}
+# Budget global du worker synchrone, indépendant des en-têtes du proxy.
+OPEN_TIMES = deque()
+MAX_OPENS_PER_MINUTE = 20
 TOKEN_RE = re.compile(r'[A-Za-z0-9_-]{43}\Z')
 LOG = logging.getLogger(__name__)
 
@@ -154,7 +158,16 @@ def application(env,start):
         expire(); s=SESSIONS.get(token)
         if path=='/api/open':
             if s is None and len(SESSIONS)>=MAX_SESSIONS: fail('503 Service Unavailable','Capacité de sessions atteinte. Réessayez plus tard.')
+            now = time.monotonic()
+            while OPEN_TIMES and now - OPEN_TIMES[0] >= 60:
+                OPEN_TIMES.popleft()
+            if len(OPEN_TIMES) >= MAX_OPENS_PER_MINUTE:
+                retry = max(1, 60 - int(now - OPEN_TIMES[0]))
+                return respond(start, '429 Too Many Requests',
+                               {'error': 'Trop de PDF envoyés. Réessayez dans un instant.'},
+                               extra=[('Retry-After', str(retry))])
             raw=read_body(env,MAX_PDF,'application/pdf')
+            OPEN_TIMES.append(now)
             if total(token)+len(raw)>MAX_MEMORY: fail('503 Service Unavailable','Capacité mémoire atteinte.')
             meta,_=run_pdf(raw,{'op':'open'}); pages=page_count(meta)
             new=secrets.token_urlsafe(32)

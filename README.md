@@ -96,3 +96,22 @@ git push origin v1.0.3
 ```
 
 Suivre le déploiement dans Actions puis vérifier `/healthz` sur le domaine public. Le redémarrage efface les sessions PDF en mémoire.
+
+### Durcissement CapRover avant mise en ligne
+
+Le workflow livre une image. Les limites de `compose.yaml` restent propres à Compose.
+
+1. Activer **Force HTTPS**, conserver le port interne 8080 sans publication de port hôte. Pour un usage privé, activer l’authentification sur le proxy pour tout le domaine, API comprise. Vérifier en navigation privée que la page et l’API exigent une connexion.
+2. Dans **App Configs → Service Update Override**, intégrer [caprover.override.yml](caprover.override.yml) au contenu existant. Prévu pour un service sans volume persistant. Vérifier les montages existants avant de remplacer la liste. Le profil demande une racine en lecture seule, un /tmp en mémoire de 96 Mio, aucune capacité Linux, 1 200 Mio de RAM, 1,5 CPU et 64 tâches. Vérifier la prise en charge par la version Docker du serveur.
+3. Après déploiement, relever le nom via `docker service ls` puis contrôler les limites et les montages avec les commandes ci-dessous. Vérifier aussi l’ouverture, la modification puis l’export d’un PDF de test.
+
+```sh
+service=srv-captain--pdf # adapter au nom réel
+docker service inspect "$service" --format '{{json .Spec.TaskTemplate.Resources.Limits}}'
+docker service inspect "$service" --format '{{with .Spec.TaskTemplate.ContainerSpec}}{{.ReadOnly}} {{json .CapabilityDrop}} {{json .Mounts}}{{end}}'
+```
+
+4. Appliquer les limites par IP du proxy décrites plus haut. Le serveur accepte au maximum 20 envois PDF par minute pour toute l’instance, fichiers invalides compris. Au-delà, il répond 429 avec Retry-After. Un seul client peut épuiser ce quota. Les sessions déjà ouvertes restent utilisables.
+5. Réserver le tableau de bord CapRover et SSH aux administrateurs, surveiller les erreurs 429/503 et les redémarrages. Examiner les mises à jour Dependabot et reconstruire régulièrement l’image avec une base à jour.
+
+Sous Linux, installer `libseccomp2` pour une exécution hors Docker. Avant de lire le document, le processus PDF active une liste restreinte d’appels système. Si le filtre échoue, le traitement s’arrête. Certains PDF qui nécessitent des ressources externes peuvent avoir un rendu différent. Sous macOS en développement, le filtre et la limite d’espace mémoire virtuel sont absents. Utiliser Docker pour vérifier le confinement.

@@ -1,0 +1,12 @@
+*
+!requirements.txt
+!app.py
+!engine.py
+!worker.py
+!sandbox.py
+!gunicorn.conf.py
+!test_api.py
+!test_formatting.py
+!index.html
+!style.css
+!app.js

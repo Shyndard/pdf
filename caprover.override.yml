@@ -1,0 +1,17 @@
+# CapRover > App Configs > Service Update Override
+TaskTemplate:
+  Resources:
+    Limits:
+      MemoryBytes: 1258291200
+      NanoCPUs: 1500000000
+      Pids: 64
+  ContainerSpec:
+    ReadOnly: true
+    CapabilityDrop:
+      - ALL
+    Mounts:
+      - Type: tmpfs
+        Target: /tmp
+        TmpfsOptions:
+          SizeBytes: 100663296
+          Mode: 1023  # 01777

@@ -1,4 +1,6 @@
 import io
+import subprocess
+import sys
 import json
 import time
 import unittest
@@ -7,7 +9,20 @@ import app
 
 
 class API(unittest.TestCase):
-    def setUp(self): app.SESSIONS.clear()
+    def setUp(self):
+        app.SESSIONS.clear()
+        app.OPEN_TIMES.clear()
+
+    def test_upload_budget(self):
+        app.OPEN_TIMES.extend([time.monotonic()] * app.MAX_OPENS_PER_MINUTE)
+        status, headers, _ = self.request('/api/open', 'POST', extra={
+            'HTTP_X_FORWARDED_FOR': '192.0.2.1', 'wsgi.input': None})
+        self.assertEqual(status, 429)
+        self.assertIn('Retry-After', headers)
+        self.assertEqual(self.request('/healthz')[0], 200)
+        app.OPEN_TIMES[0] -= 61
+        self.upload('Après expiration')
+
     def request(self,path,method='GET',token='new',body=b'',mime='',host=None,origin=None,extra=None):
         path,_,query=path.partition('?')
         env={'PATH_INFO':path,'QUERY_STRING':query,'REQUEST_METHOD':method,'HTTP_HOST':host or app.HOST,'HTTP_X_PDF_TOKEN':token,'CONTENT_LENGTH':str(len(body)),'CONTENT_TYPE':mime,'wsgi.input':io.BytesIO(body)}
@@ -23,6 +38,22 @@ class API(unittest.TestCase):
         status,headers,body=self.request('/api/open','POST',token,self.make_pdf(text),'application/pdf',origin=app.ORIGIN)
         self.assertEqual(status,200,body);return json.loads(body)['token']
     def edit(self,token,body):return self.request('/api/edit','POST',token,json.dumps(body).encode(),'application/json')
+    @unittest.skipUnless(sys.platform == 'linux', 'seccomp Linux')
+    def test_sandbox(self):
+        result = subprocess.run([sys.executable, '-c', """
+import os, socket
+from sandbox import restrict_worker
+restrict_worker()
+for attempt in (socket.socket, lambda: open('/etc/passwd'), lambda: os.execv('/bin/true', ['true'])):
+    try:
+        attempt()
+    except PermissionError:
+        continue
+    raise AssertionError('Accès inattendu')
+print('confined')
+"""], check=True, stdout=subprocess.PIPE)
+        self.assertEqual(result.stdout, b'confined\n')
+
     def test_isolation_and_export(self):
         a=self.upload('First secret');b=self.upload('Second secret');self.assertNotEqual(a,b)
         for token,text in [(a,'First secret'),(b,'Second secret')]:
