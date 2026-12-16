@@ -80,3 +80,19 @@ docker compose exec pdf id
 ```
 
 Validation dans l'environnement de création : 11 tests Python réussis sur PyMuPDF 1.26.7 (moteur installé), dont isolation, expiration, rotation des jetons, quotas, contrôle d'origine, rendu, édition, suppression, export et historique. Syntaxe JS validée. Les versions de production PyMuPDF 2.2 et Gunicorn 27.0.1 ont été vérifiées sur PyPI mais n'ont pas été installées/testées ici ; Docker et navigateur indisponibles. Les tests bloquent le build si une régression est détectée avec les versions de production. Vérifier également les interactions dans un navigateur via votre proxy avant exposition publique.
+
+## Publication Docker Hub et déploiement CapRover
+
+Le workflow GitHub Actions `.github/workflows/caprover.yml` construit l’image Linux AMD64 avec les tests du Dockerfile pour les demandes de fusion vers `main`, les envois sur `main` et les tags de version. Seuls les tags au format `v1.0.3` publient sur Docker Hub et déclenchent le déploiement.
+
+1. Dans [CapRover](https://caprover.com/docs/get-started.html), créer une application avec une seule instance, définir le port HTTP du conteneur à `8080`, activer HTTPS et définir `PUBLIC_ORIGIN=https://pdf.example.org` avec le domaine public réel, sans barre finale. Si le dépôt Docker Hub est privé, configurer aussi ses identifiants de lecture dans CapRover.
+2. Dans GitHub → Settings → Secrets and variables → Actions, ajouter le secret de dépôt `DOCKERHUB_TOKEN` avec un jeton Docker Hub de `shyndard` autorisé à publier dans `shyndard/pdf-editor`.
+3. Dans Settings → Environments → `production`, définir les variables `CAPROVER_URL` (ex. `https://captain.example.org`, URL du tableau de bord) et `CAPROVER_APP` (nom de l’application). Ajouter le secret `CAPROVER_APP_TOKEN` généré dans l’onglet Deployment de cette application.
+4. Une fois le workflow intégré à `main`, créer un nouveau tag sur le commit à publier. Exemple pour publier `shyndard/pdf-editor:1.0.3` et déployer cette image sur CapRover.
+
+```sh
+git tag v1.0.3
+git push origin v1.0.3
+```
+
+Suivre le déploiement dans Actions puis vérifier `/healthz` sur le domaine public. Le redémarrage efface les sessions PDF en mémoire.

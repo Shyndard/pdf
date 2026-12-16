@@ -1,0 +1,70 @@
+name: Build and deploy PDF editor
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: shyndard/pdf-editor
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      image: ${{ steps.release.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Docker tag
+        id: release
+        run: |
+          tag="ci-$GITHUB_SHA"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="${GITHUB_REF_NAME#v}"
+          fi
+          echo "image=$IMAGE:$tag" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.ref_type == 'tag'
+        with:
+          username: shyndard
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build Linux AMD64 image and run Dockerfile tests
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          pull: true
+          tags: ${{ steps.release.outputs.image }}
+          push: ${{ github.ref_type == 'tag' }}
+
+  deploy:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency: caprover-pdf-production
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy published image to CapRover
+        env:
+          URL: ${{ vars.CAPROVER_URL }}
+          APP: ${{ vars.CAPROVER_APP }}
+          TOKEN: ${{ secrets.CAPROVER_APP_TOKEN }}
+          RELEASE_IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          [[ "$URL" == https://* && -n "$APP" && -n "$TOKEN" ]] || {
+            echo "::error::Check CAPROVER_URL (HTTPS), CAPROVER_APP and CAPROVER_APP_TOKEN"
+            exit 1
+          }
+          npx --yes caprover@2.3.1 deploy \
+            --caproverUrl "$URL" --appName "$APP" --appToken "$TOKEN" -i "$RELEASE_IMAGE"
