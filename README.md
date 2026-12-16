@@ -81,14 +81,14 @@ docker compose exec pdf id
 
 Validation dans l'environnement de création : 11 tests Python réussis sur PyMuPDF 1.26.7 (moteur installé), dont isolation, expiration, rotation des jetons, quotas, contrôle d'origine, rendu, édition, suppression, export et historique. Syntaxe JS validée. Les versions de production PyMuPDF 2.2 et Gunicorn 27.0.1 ont été vérifiées sur PyPI mais n'ont pas été installées/testées ici ; Docker et navigateur indisponibles. Les tests bloquent le build si une régression est détectée avec les versions de production. Vérifier également les interactions dans un navigateur via votre proxy avant exposition publique.
 
-## Publication Docker Hub et déploiement CapRover
+## Publication sur GitHub Container Registry (GHCR) et déploiement CapRover
 
-Chaque envoi sur `main` ou création d’un tag de version déclenche le déploiement en production. Le workflow `.github/workflows/caprover.yml` construit et teste l’image Linux AMD64, la publie sur Docker Hub puis la déploie sur CapRover. Sur `main`, le tag Docker est `ci-<SHA du commit>`. Le tag Git `v1.0.3` donne le tag Docker `1.0.3`.
+Chaque envoi sur `main` ou création d’un tag de version déclenche le déploiement en production. Le workflow `.github/workflows/caprover.yml` construit et teste l’image Linux AMD64, la publie sur GHCR avec le jeton automatique `GITHUB_TOKEN` puis la déploie sur CapRover. Sur `main`, le tag Docker est `ci-<SHA du commit>`. Le tag Git `v1.0.3` donne le tag Docker `1.0.3`.
 
-1. Dans [CapRover](https://caprover.com/docs/get-started.html), créer une application avec une seule instance, définir le port HTTP du conteneur à `8080`, activer HTTPS et définir `PUBLIC_ORIGIN=https://pdf.example.org` avec le domaine public réel, sans barre finale. Si le dépôt Docker Hub est privé, configurer aussi ses identifiants de lecture dans CapRover.
-2. Dans GitHub → Settings → Secrets and variables → Actions, ajouter le secret de dépôt `DOCKERHUB_TOKEN` avec un jeton Docker Hub de `shyndard` autorisé à publier dans `shyndard/pdf-editor`.
+1. Dans [CapRover](https://caprover.com/docs/get-started.html), créer une application avec une seule instance, définir le port HTTP du conteneur à `8080`, activer HTTPS et définir `PUBLIC_ORIGIN=https://pdf.example.org` avec le domaine public réel, sans barre finale.
+2. GHCR publie les nouveaux paquets en mode privé par défaut. Dans CapRover, ajouter le registre `ghcr.io` avec le nom d’utilisateur GitHub et un jeton personnel classique disposant de `read:packages` et d’un accès au paquet. Pour une image publique, rendre le paquet public après la première publication puis relancer le déploiement si nécessaire.
 3. Dans Settings → Environments → `production`, définir les variables `CAPROVER_URL` (ex. `https://captain.example.org`, URL du tableau de bord) et `CAPROVER_APP` (nom de l’application). Ajouter le secret `CAPROVER_APP_TOKEN` généré dans l’onglet Deployment de cette application.
-4. Une fois le workflow intégré à `main`, créer un nouveau tag sur le commit à publier. Exemple pour publier `shyndard/pdf-editor:1.0.3` et déployer cette image sur CapRover.
+4. Une fois le workflow intégré à `main`, créer un nouveau tag sur le commit à publier. Exemple pour publier `ghcr.io/shyndard/pdf-editor:1.0.3` et déployer cette image sur CapRover.
 
 ```sh
 git tag v1.0.3
