@@ -1,2 +1,2 @@
-PyMuPDF==2.2
+PyMuPDF==2.3
 gunicorn==27.0.1
