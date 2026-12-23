@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # PyMuPDF 2.2 requires onnxruntime, which lacks a CPython 3.15 Linux amd64 wheel.
-FROM python:3.13-slim-trixie AS base
+FROM python:3.15-slim-trixie AS base
 RUN apt-get update && apt-get install -y --no-install-recommends libseccomp2 \
     && rm -rf /var/lib/apt/lists/*
 
